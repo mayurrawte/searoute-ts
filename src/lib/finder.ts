@@ -5,6 +5,7 @@ import PathFinder from 'geojson-path-finder';
 import marnetDefault from './marnet.js';
 import type { MarnetProperties } from './marnet.js';
 import { edgeIntersectsAny, partitionRestrictions, type Passage } from './restrictions.js';
+import { clearSnapCache } from './snap.js';
 
 // geojson-path-finder ships dual CJS/ESM but without an `exports` map. Node
 // ESM consumers therefore see the CJS namespace; unwrap the real class.
@@ -57,7 +58,8 @@ export function buildFinder(network: MarnetNetwork, restrictions: readonly Passa
   return finder;
 }
 
-/** Drop all cached PathFinder instances. Useful for hot reloads / tests. */
+/** Drop all cached PathFinder instances and snapping data. Useful for hot reloads / tests. */
 export function clearFinderCache(): void {
   finderCache.clear();
+  clearSnapCache();
 }
