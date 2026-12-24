@@ -8,6 +8,8 @@
   --line-strong: rgb(214 235 253 / 0.42);
   --glass: linear-gradient(rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.05));
   --route: #ffa229;
+  --route-line: rgb(255 162 41 / 0.45);
+  --panel-veil: rgb(12 14 16 / 0.86);
   --on-route: #1c0f00;
   --open: #8d979e;
 }
@@ -215,7 +217,8 @@ input:not([type='checkbox'], [type='range']) {
   font-size: 14px;
 }
 
-.preset-btn:hover {
+.preset-btn:hover,
+.btn:hover {
   border-color: var(--line-strong);
 }
 
@@ -258,7 +261,7 @@ input:not([type='checkbox'], [type='range']) {
 .results .warning {
   margin: 0 0 12px;
   padding: 10px 14px;
-  border: 1px solid rgb(255 162 41 / 0.45);
+  border: 1px solid var(--route-line);
   border-radius: 10px;
   font-size: 15px;
 }
@@ -275,7 +278,7 @@ input:not([type='checkbox'], [type='range']) {
 
 .error-box {
   padding: 14px 16px;
-  border: 1px solid rgb(255 162 41 / 0.45);
+  border: 1px solid var(--route-line);
   border-radius: 10px;
 }
 
@@ -291,10 +294,6 @@ input:not([type='checkbox'], [type='range']) {
   border-radius: 14px;
   background: none;
   font-weight: 600;
-}
-
-.btn:hover {
-  border-color: var(--line-strong);
 }
 
 .btn-primary {
@@ -399,7 +398,7 @@ footer {
   padding: 6px 18px 6px 6px;
   border: 1px solid var(--line);
   border-radius: 28px;
-  background: rgb(12 14 16 / 0.86);
+  background: var(--panel-veil);
 }
 
 #play {
@@ -447,7 +446,7 @@ footer {
   padding: 0 13px;
   border: 1px solid var(--line-strong);
   border-radius: 20px;
-  background: rgb(12 14 16 / 0.86);
+  background: var(--panel-veil);
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
@@ -475,7 +474,6 @@ footer {
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 0;
   border-radius: 50%;
   background: var(--ink);
   color: var(--bg);
@@ -581,7 +579,6 @@ footer {
 
   .top nav {
     gap: 10px;
-    font-size: 14px;
   }
 
   #sidebar {

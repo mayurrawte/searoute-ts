@@ -20,6 +20,8 @@ const DEFAULT_STATE: UrlState = {
   draftMeters: 14,
 };
 
+export const LIMITS = { speed: [1, 40], draft: [0, 25] } as const; // knots, metres
+
 function parseCoord(s: string): [number, number] | undefined {
   const parts = s.split(',');
   if (parts.length !== 2 || parts.some((p) => p.trim() === '')) return undefined;
@@ -65,7 +67,7 @@ const KNOWN_PASSAGES: Passage[] = [
 ];
 
 /** The number in `raw`, or `fallback` when it is blank or out of range. */
-export function inRange(raw: string | null, min: number, max: number, fallback: number): number {
+export function inRange(raw: string | null, [min, max]: readonly [number, number], fallback: number): number {
   const n = Number(raw);
   return raw?.trim() && n >= min && n <= max ? n : fallback;
 }
@@ -79,8 +81,8 @@ export function readUrl(): UrlState {
     .filter(Boolean) as Passage[];
   const restrictions = restrictionsRaw.filter((r) => KNOWN_PASSAGES.includes(r));
   const allowArctic = u.searchParams.get('arctic') === '1';
-  const speedKnots = inRange(u.searchParams.get('speed'), 1, 40, DEFAULT_STATE.speedKnots);
-  const draftMeters = inRange(u.searchParams.get('draft'), 0, 25, DEFAULT_STATE.draftMeters);
+  const speedKnots = inRange(u.searchParams.get('speed'), LIMITS.speed, DEFAULT_STATE.speedKnots);
+  const draftMeters = inRange(u.searchParams.get('draft'), LIMITS.draft, DEFAULT_STATE.draftMeters);
   return {
     ...DEFAULT_STATE,
     origin,

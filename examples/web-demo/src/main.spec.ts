@@ -23,7 +23,6 @@ vi.mock('maplibre-gl', () => {
     }
     flyTo() {}
     setPaintProperty() {}
-    setSky() {}
   }
   class Marker {
     element: HTMLElement;
@@ -90,6 +89,8 @@ describe('deep-link restore', () => {
 describe('route results', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', () => new Promise(() => {}));
+    // Each test boots its own copy of the page; a late address update would leak into the next.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     window.matchMedia = () => ({ matches: true }) as MediaQueryList;
   });
 

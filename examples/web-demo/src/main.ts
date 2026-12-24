@@ -16,7 +16,7 @@ import landUrl from 'world-atlas/land-50m.json?url';
 import { buildTrack, fixRing, globeView, type LngLat, positionAt, type Track } from './geo.js';
 import { ALL_PORTS, findPort, portLabel, type PortOption, searchPorts } from './ports.js';
 import { PRESETS, type Preset } from './presets.js';
-import { fmtCoord, inRange, parsePlace, type Place, readUrl, writeUrl, type UrlState } from './url-state.js';
+import { fmtCoord, inRange, LIMITS, parsePlace, type Place, readUrl, writeUrl, type UrlState } from './url-state.js';
 import './style.css';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,6 +38,7 @@ try {
     style: {
       version: 8,
       projection: { type: 'globe' },
+      sky: { 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 4, 0.45, 6, 0] },
       sources: {
         // Detail for placing pins, once zoomed in past the chart. The Carto basemaps
         // reject cross-origin requests without an API key (issue #4).
@@ -105,7 +106,7 @@ if (!state.origin && !state.destination) {
   state.destination = parsePlace('NLRTM');
 }
 const markers: Partial<Record<Side, maplibregl.Marker>> = {};
-let dragging = false;
+let urlTimer: ReturnType<typeof setTimeout>;
 let dragFrame = 0;
 let drawFrame = 0;
 let track: Track | undefined;
@@ -178,27 +179,23 @@ function setPin(side: Side, place: Place) {
   const marker = new maplibregl.Marker({ element: el, draggable: true })
     .setLngLat(place.coord)
     .addTo(map);
-  marker.on('dragstart', () => {
-    dragging = true;
-    name.textContent = '';
-  });
-  marker.on('drag', () => {
-    cancelAnimationFrame(dragFrame);
-    dragFrame = requestAnimationFrame(() => {
-      // Dragged off the port, so the code no longer describes this point.
-      state[side] = placeAt(marker.getLngLat());
-      updateInputs();
-      recompute();
-    });
-  });
-  marker.on('dragend', () => {
-    cancelAnimationFrame(dragFrame);
-    dragging = false;
+  marker.on('dragstart', () => (name.textContent = ''));
+  // Dragged off the port, so the code no longer describes this point.
+  const sync = () => {
     state[side] = placeAt(marker.getLngLat());
     updateInputs();
     recompute();
+  };
+  marker.on('drag', () => {
+    cancelAnimationFrame(dragFrame);
+    dragFrame = requestAnimationFrame(sync);
+  });
+  marker.on('dragend', () => {
+    cancelAnimationFrame(dragFrame);
+    sync();
   });
 
+  cancelAnimationFrame(dragFrame);
   markers[side]?.remove();
   markers[side] = marker;
   state[side] = place;
@@ -375,8 +372,8 @@ function shipOptions() {
 }
 
 function recompute() {
-  state.speedKnots = inRange(speedInput.value, 1, 40, state.speedKnots);
-  state.draftMeters = inRange(draftInput.value, 0, 25, state.draftMeters);
+  state.speedKnots = inRange(speedInput.value, LIMITS.speed, state.speedKnots);
+  state.draftMeters = inRange(draftInput.value, LIMITS.draft, state.draftMeters);
   state.allowArctic = arcticToggle.checked;
   const shallow = CANALS.filter((c) => state.draftMeters > (CANAL_MAX_DRAFT_M[c.passage] ?? Infinity)).map((c) => c.name);
   for (const { passage, name } of CANALS) {
@@ -391,7 +388,8 @@ function recompute() {
     button.setAttribute('aria-label', tooShallow ? `${name}, too shallow for this ship` : name);
   }
   // Safari blocks pages that rewrite the address on every frame of a drag.
-  if (!dragging) writeUrl(state);
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => writeUrl(state), 200);
 
   if (!state.origin || !state.destination) {
     drawRoute(undefined, undefined);
@@ -452,6 +450,7 @@ function setPlaying(on: boolean) {
 }
 
 const KM_TO_NM = 1 / 1.852;
+const list = new Intl.ListFormat('en');
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
 function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Error, shallow: string[] = []) {
@@ -478,7 +477,7 @@ function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Er
   const extraDays = ((p.durationHours ?? 0) - (open.properties.durationHours ?? 0)) / 24;
   // A link can also close passages that have no button here.
   const closed = state.restrictions.map((r) => CANALS.find((c) => c.passage === r)?.name ?? r);
-  const closedNames = new Intl.ListFormat('en').format(closed);
+  const closedNames = list.format(closed);
   const longer = extraKm > 1;
   const headline = longer ? `+${extraDays.toFixed(1)} days` : `${voyageDays.toFixed(1)} days`;
   const note = longer
@@ -488,12 +487,12 @@ function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Er
     : 'Tap a passage on the globe to close it.';
   const warnings = [];
   if (shallow.length) {
-    warnings.push(`${new Intl.ListFormat('en').format(shallow)} ${shallow.length > 1 ? 'are' : 'is'} too shallow for a ${state.draftMeters} m draught, so this ship can't use ${shallow.length > 1 ? 'them' : 'it'}.`);
+    warnings.push(`${list.format(shallow)} ${shallow.length > 1 ? 'are' : 'is'} too shallow for a ${state.draftMeters} m draught, so this ship can't use ${shallow.length > 1 ? 'them' : 'it'}.`);
   }
-  for (const [pin, km] of [['A', p.originSnapKm], ['B', p.destinationSnapKm]] as const) {
-    if (km > NEAR_SEA_KM) warnings.push(`Pin ${pin} is ${fmt(km)} km from the sea route. That gap is not counted.`);
+  const inland = ([['A', p.originSnapKm], ['B', p.destinationSnapKm]] as const).filter(([, km]) => km > NEAR_SEA_KM);
+  for (const [pin, km] of inland) {
+    warnings.push(`Pin ${pin} is ${fmt(km)} km from the sea route. That gap is not counted.`);
   }
-  const inland = Math.max(p.originSnapKm, p.destinationSnapKm) > NEAR_SEA_KM;
 
   resultsEl.innerHTML = `
     <div class="headline">${headline}</div>
@@ -503,7 +502,7 @@ function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Er
     ${longer ? `<div class="bar"></div>
     <div class="bar-row"><span>With nothing closed</span><span>${fmt(open.properties.length)} km</span></div>
     <div class="bar bar-open" style="width:${(100 * open.properties.length) / p.length}%"></div>` : ''}
-    <p class="detail">${fmt(p.length * KM_TO_NM)} nautical miles, ${voyageDays.toFixed(1)} days at ${state.speedKnots} knots${inland ? '' : `, ${p.detourRatio.toFixed(2)} times the straight-line distance`}.</p>
+    <p class="detail">${fmt(p.length * KM_TO_NM)} nautical miles, ${voyageDays.toFixed(1)} days at ${state.speedKnots} knots${inland.length ? '' : `, ${p.detourRatio.toFixed(2)} times the straight-line distance`}.</p>
   `;
   codeSnippet.textContent = generateCode();
 }
@@ -605,6 +604,7 @@ scrub.addEventListener('input', () => {
 });
 
 $<HTMLButtonElement>('#reset').addEventListener('click', () => {
+  cancelAnimationFrame(dragFrame);
   for (const side of ['origin', 'destination'] as const) {
     markers[side]?.remove();
     markers[side] = state[side] = undefined;
@@ -660,7 +660,6 @@ $<HTMLButtonElement>('#share').addEventListener('click', async () => {
 // ── Initial state ───────────────────────────────────────────────────────────
 
 map.on('load', async () => {
-  map.setSky({ 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 4, 0.45, 6, 0] });
   const empty = { type: 'FeatureCollection' as const, features: [] };
   const line = { 'line-cap': 'round', 'line-join': 'round' } as const;
   const lines: LngLat[][] = [];
