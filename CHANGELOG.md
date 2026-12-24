@@ -1,12 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.3.2 — 2026-12-24
 
 ### Changed
 - Snapping a point to the network no longer measures the exact distance to every
   line. Lines that cannot be the nearest are skipped, which makes a typical
   `seaRoute` call about 10 times faster after the first one. Snapped points and
-  routes are unchanged.
+  routes are unchanged. Thanks to @edwardrenton. (#46)
+- The `license` field is now `MIT AND EUPL-1.2` instead of `MIT`. The code is still
+  MIT; the bundled Eurostat network has always been EUPL-1.2, and the package now
+  says so and includes a `NOTICE` and the licence text. (#45)
 
 ## 2.3.1 — 2026-10-14
 
