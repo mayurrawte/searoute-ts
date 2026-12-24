@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 
-import { formatPlace, parsePlace } from './url-state.js';
+import { formatPlace, parsePlace, readUrl, writeUrl } from './url-state.js';
 
 describe('parsePlace', () => {
   it('is undefined when the parameter is absent or blank', () => {
@@ -39,5 +40,18 @@ describe('formatPlace', () => {
 
   it('writes a dropped pin as lon,lat', () => {
     expect(formatPlace({ coord: [121.5, 31] })).toBe('121.5,31');
+  });
+});
+
+describe('share links', () => {
+  it('reopens with the same ship, including a draught of zero', () => {
+    const state = { ...readUrl(), restrictions: ['suez' as const], allowArctic: true, speedKnots: 12.5, draftMeters: 0 };
+    writeUrl(state);
+    expect(readUrl()).toEqual(state);
+  });
+
+  it('ignores values no ship or map could have', () => {
+    window.history.replaceState(null, '', '/?from=10,95&to=200,10&speed=-5&draft=99');
+    expect(readUrl()).toMatchObject({ origin: undefined, destination: undefined, speedKnots: 22, draftMeters: 14 });
   });
 });
