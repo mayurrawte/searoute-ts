@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { type LngLat, unwrapLine } from './geo.js';
+import { buildTrack, fixRing, globeView, type LngLat, positionAt, unwrapLine } from './geo.js';
 
 describe('unwrapLine', () => {
   it('returns an empty array for empty input', () => {
@@ -82,6 +82,126 @@ describe('unwrapLine', () => {
     expect(line).toEqual([
       [179, 0],
       [-179, 1],
+    ]);
+  });
+});
+
+describe('buildTrack', () => {
+  it('keeps both ends and splits a long leg into short steps', () => {
+    const { points, along } = buildTrack([
+      [0, 0],
+      [90, 0],
+    ]);
+    expect(points[0]).toEqual([0, 0]);
+    expect(points.at(-1)![0]).toBeCloseTo(90);
+    expect(points).toHaveLength(91);
+    expect(along[0]).toBe(0);
+    expect(along.at(-1)).toBe(1);
+  });
+
+  it('follows the great circle, not a line of constant heading', () => {
+    const { points } = buildTrack([
+      [-60, 50],
+      [0, 50],
+    ]);
+    expect(Math.max(...points.map((p) => p[1]))).toBeGreaterThan(53);
+  });
+
+  it('stays continuous across the antimeridian', () => {
+    const { points } = buildTrack([
+      [170, 40],
+      [-170, 40],
+    ]);
+    expect(points.at(-1)![0]).toBeCloseTo(190);
+  });
+
+  it('skips repeated points', () => {
+    const { points } = buildTrack([
+      [10, 10],
+      [10, 10],
+      [10.5, 10],
+    ]);
+    expect(points).toHaveLength(2);
+  });
+});
+
+describe('positionAt', () => {
+  const track = buildTrack([
+    [0, 0],
+    [10, 0],
+    [10, 30],
+  ]);
+
+  it('moves by distance and points along the leg', () => {
+    const quarter = positionAt(track, 0.25);
+    expect(quarter.at[0]).toBeCloseTo(10);
+    expect(quarter.at[1]).toBeCloseTo(0);
+    expect(quarter.heading).toBeCloseTo(90);
+    expect(positionAt(track, 0.5).at[1]).toBeCloseTo(10);
+    expect(positionAt(track, 0.5).heading).toBeCloseTo(0);
+  });
+
+  it('starts and ends at the ports', () => {
+    expect(positionAt(track, 0).at).toEqual([0, 0]);
+    expect(positionAt(track, 1).at[1]).toBeCloseTo(30);
+  });
+
+  it('handles a route with a single point', () => {
+    expect(positionAt(buildTrack([[5, 5]]), 0.5).at).toEqual([5, 5]);
+  });
+});
+
+describe('globeView', () => {
+  it('centres a Pacific route on the Pacific', () => {
+    const { center } = globeView(
+      [
+        [150, 0],
+        [-150, 0],
+      ],
+      800,
+      800,
+    );
+    expect(Math.abs(center[0])).toBeGreaterThan(179);
+  });
+
+  it('zooms in further for a short route', () => {
+    const short = globeView([[0, 50], [5, 52]], 800, 800).zoom;
+    const long = globeView([[0, 50], [100, 0]], 800, 800).zoom;
+    expect(short).toBeGreaterThan(long);
+  });
+});
+
+describe('fixRing', () => {
+  it('keeps a ring that crosses the antimeridian in one piece', () => {
+    const ring = fixRing([
+      [179, -17],
+      [-179, -17],
+      [-179, -16],
+      [179, -17],
+    ]);
+    expect(ring.map((p) => p[0])).toEqual([179, 181, 181, 179]);
+  });
+
+  it('starts on the east side of the antimeridian just as well', () => {
+    const ring = fixRing([
+      [-179, -17],
+      [179, -17],
+      [-179, -17],
+    ]);
+    expect(ring.map((p) => p[0])).toEqual([181, 179, 181]);
+  });
+
+  it('closes a ring around the pole along the pole', () => {
+    const ring = fixRing([
+      [-180, -80],
+      [-60, -75],
+      [60, -70],
+      [180, -80],
+    ]);
+    expect(ring.slice(-3)).toEqual([
+      [180, -90],
+      [-180, -90],
+      [-180, -80],
     ]);
   });
 });

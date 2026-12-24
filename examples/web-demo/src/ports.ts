@@ -2,7 +2,7 @@ import { lookupPort, PORTS, type PortRecord } from 'searoute-ts/ports';
 
 export type PortOption = PortRecord & { code: string };
 
-const ENTRIES: PortOption[] = Object.entries(PORTS).map(([code, record]) => ({ code, ...record }));
+export const ALL_PORTS: PortOption[] = Object.entries(PORTS).map(([code, record]) => ({ code, ...record }));
 
 // Higher wins. Alias codes (CNSGH and CNSHA are both Shanghai) are all kept —
 // they are equally valid UN/LOCODEs and the dataset marks no canonical one.
@@ -20,7 +20,7 @@ function rank(port: PortOption, q: string): number {
 export function searchPorts(query: string, limit = 8): PortOption[] {
   const q = query.trim().toLowerCase();
   if (!q) return [];
-  return ENTRIES.map((port) => ({ port, r: rank(port, q) }))
+  return ALL_PORTS.map((port) => ({ port, r: rank(port, q) }))
     .filter((x) => x.r > 0)
     .sort((a, b) => b.r - a.r || a.port.name.localeCompare(b.port.name))
     .slice(0, limit)

@@ -11,7 +11,8 @@ vi.mock('maplibre-gl', () => {
     on() {}
   }
   class Control {}
-  return { default: { Map, NavigationControl: Control, AttributionControl: Control } };
+  class Popup {}
+  return { default: { Map, Popup, NavigationControl: Control, AttributionControl: Control } };
 });
 
 async function boot(search: string) {
@@ -24,24 +25,26 @@ async function boot(search: string) {
 
 describe('deep-link restore', () => {
   beforeEach(() => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
     window.matchMedia = () => ({ matches: false }) as MediaQueryList;
   });
 
   it('hides the click hint when the link sets both ends', async () => {
     const hint = await boot('?from=CNSHA&to=NLRTM');
-    expect(hint.classList.contains('hidden')).toBe(true);
-    expect(document.querySelector<HTMLInputElement>('#origin')!.value).toBe('Shanghai, China (CNSHA)');
+    expect(hint.hidden).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('#origin')!.value).toBe('Shanghai');
   });
 
   it('asks for B when the link sets only A', async () => {
     const hint = await boot('?from=CNSHA');
-    expect(hint.classList.contains('hidden')).toBe(false);
+    expect(hint.hidden).toBe(false);
     expect(hint.textContent).toBe('Click again to set B (destination)');
   });
 
-  it('asks for A on a plain visit', async () => {
+  it('opens on an example route on a plain visit', async () => {
     const hint = await boot('');
-    expect(hint.classList.contains('hidden')).toBe(false);
-    expect(hint.textContent).toBe('Click the map to set A (origin)');
+    expect(hint.hidden).toBe(true);
+    expect(document.querySelector<HTMLInputElement>('#origin')!.value).toBe('Singapore');
+    expect(document.querySelector<HTMLInputElement>('#destination')!.value).toBe('Rotterdam');
   });
 });
