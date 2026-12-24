@@ -17,13 +17,18 @@ import { PRESETS, type Preset } from './presets.js';
 import { fmtCoord, parsePlace, type Place, readUrl, writeUrl, type UrlState } from './url-state.js';
 import './style.css';
 
-const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // Nautical chart colours: buff land, pale water, magenta for the route.
-const COLORS = isDark
-  ? { sea: '#183447', land: '#47584f', coast: '#7f9484', grid: '#28495d', route: '#ff8ccb', open: '#9fb6c3', port: '#c3d3dc' }
-  : { sea: '#f6fbfd', land: '#efdc9e', coast: '#8a7a3c', grid: '#c4dbe6', route: '#ad0068', open: '#5d7381', port: '#3f5663' };
+const COLORS = {
+  sea: '#f6fbfd',
+  land: '#efdc9e',
+  coast: '#8a7a3c',
+  grid: '#c4dbe6',
+  route: '#ad0068',
+  open: '#5d7381',
+  port: '#3f5663',
+};
 
 const map = new maplibregl.Map({
   container: 'map',
@@ -49,10 +54,7 @@ const map = new maplibregl.Map({
         type: 'raster',
         source: 'osm',
         minzoom: 6,
-        paint: {
-          'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 7, 1],
-          ...(isDark && { 'raster-brightness-max': 0.7, 'raster-saturation': -0.4 }),
-        },
+        paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 7, 1] },
       },
     ],
   },
@@ -658,7 +660,7 @@ map.on('load', async () => {
     type: 'line',
     source: 'route',
     layout: line,
-    paint: { 'line-color': COLORS.route, 'line-width': 5 },
+    paint: { 'line-color': COLORS.route, 'line-width': 7 },
   });
 
   const ship = document.createElement('div');
