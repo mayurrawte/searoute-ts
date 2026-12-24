@@ -54,6 +54,23 @@ for (const f of parsed.features) {
   }
 }
 
+// The lines from Jeju port to the south run straight across the island. Bend
+// them around its west and east ends.
+const JEJU_PORT = [126.54, 33.545];
+let bent = 0;
+for (const f of parsed.features) {
+  const line = f.geometry.coordinates;
+  if (line.length !== 2) continue;
+  const port = line.findIndex(
+    (c) => Math.abs(c[0] - JEJU_PORT[0]) < 0.01 && Math.abs(c[1] - JEJU_PORT[1]) < 0.01,
+  );
+  if (port === -1) continue;
+  const other = line[1 - port];
+  if (other[1] > 33.2) continue;
+  line.splice(1, 0, other[0] < JEJU_PORT[0] ? [126, 33.55] : [127.1, 33.6]);
+  bent++;
+}
+
 const json = JSON.stringify(parsed);
 if (json.includes("'") || json.includes('\\')) {
   console.error('JSON contains characters that need escaping in a JS single-quoted string');
@@ -87,5 +104,6 @@ export default marnetData;
 fs.writeFileSync(dtsPath, dts);
 
 console.log('normalized', touched, 'antimeridian vertices');
+console.log('bent', bent, 'lines around Jeju');
 console.log('wrote', outPath, '(' + (fs.statSync(outPath).size / 1024 / 1024).toFixed(2) + ' MB)');
 console.log('wrote', path.relative(path.resolve(__dirname, '..'), dtsPath));

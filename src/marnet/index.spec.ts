@@ -3,6 +3,7 @@ import test from 'ava';
 import { DEFAULT_MARNET as MARNET_20KM } from './marnet-20km';
 import { DEFAULT_MARNET as MARNET_50KM } from './marnet-50km';
 import { clearFinderCache, DEFAULT_MARNET, seaRoute } from '../index';
+import { edgeIntersectsAny, type Bbox } from '../lib/restrictions';
 
 test.beforeEach(() => clearFinderCache());
 
@@ -48,4 +49,14 @@ test('the 20 km network yields a higher-fidelity (more detailed) path than the d
     fine.geometry.coordinates.length > coarse.geometry.coordinates.length,
     `fine ${fine.geometry.coordinates.length} vs coarse ${coarse.geometry.coordinates.length}`,
   );
+});
+
+test('no bundled network line runs across Jeju island', (t) => {
+  const jeju: Bbox = [126.3, 33.3, 126.8, 33.45];
+  for (const network of [DEFAULT_MARNET, MARNET_20KM, MARNET_50KM]) {
+    const crossing = network.features.filter(({ geometry: { coordinates } }) =>
+      coordinates.some((c, i) => i > 0 && edgeIntersectsAny(coordinates[i - 1], c, [jeju])),
+    );
+    t.deepEqual(crossing, []);
+  }
 });

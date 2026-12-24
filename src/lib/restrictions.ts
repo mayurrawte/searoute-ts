@@ -74,7 +74,11 @@ export const PASSAGE_BBOXES: Record<Passage, Bbox[]> = {
   babalmandab: [[42.9, 12.3, 43.6, 13.0]],
   bosporus: [[28.9, 40.95, 29.25, 41.35]],
   ormuz: [[55.9, 26.0, 57.0, 27.2]],
-  malacca: [[99.0, 1.0, 104.0, 6.0]],
+  // Two boxes, because one large enough would include Singapore and Malaysia's east coast.
+  malacca: [
+    [99.0, 2.5, 101.5, 6.0],
+    [101.0, 1.0, 103.5, 3.0],
+  ],
   sunda: [[105.4, -6.7, 106.3, -5.7]],
   dover: [[1.0, 50.5, 2.0, 51.3]],
   kiel: [[9.0, 53.85, 10.05, 54.4]],
