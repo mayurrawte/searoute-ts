@@ -336,11 +336,13 @@ function routeSvg(r) {
   const marks = r.passages
     .filter((p) => p !== 'babalmandab' && PASSAGE_BBOXES[p])
     .map((p) => {
-      const [x0, y0, x1, y1] = PASSAGE_BBOXES[p][0];
-      let lon = (x0 + x1) / 2;
+      const boxes = PASSAGE_BBOXES[p];
+      const lats = boxes.flatMap((b) => [b[1], b[3]]);
+      const lons = boxes.flatMap((b) => [b[0], b[2]]);
+      let lon = (Math.min(...lons) + Math.max(...lons)) / 2;
       while (lon - midLon > 180) lon -= 360;
       while (midLon - lon > 180) lon += 360;
-      return [lon, (y0 + y1) / 2, PASSAGE_NAMES[p]];
+      return [lon, (Math.min(...lats) + Math.max(...lats)) / 2, PASSAGE_NAMES[p]];
     })
     .filter(([lon, lat]) => clear(lon, lat))
     .map(([lon, lat, name]) => label(lon, lat, name, 'passage'));
