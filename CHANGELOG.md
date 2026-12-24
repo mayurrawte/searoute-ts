@@ -1,12 +1,14 @@
 # Changelog
 
-## Unreleased
+## 2.3.2 — 2026-12-24
 
 ### Changed
 - Snapping a point to the network no longer measures the exact distance to every
   line. Lines that cannot be the nearest are skipped, which makes a typical
   `seaRoute` call about 10 times faster after the first one. Snapped points and
-  routes are unchanged.
+  routes are unchanged. Thanks to @edwardrenton. (#46)
+- The package now includes a `NOTICE` and the EUPL-1.2 licence text, which covers
+  the bundled Eurostat network. (#45)
 
 ## 2.3.1 — 2026-10-14
 
