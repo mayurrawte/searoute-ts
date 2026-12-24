@@ -1,10 +1,10 @@
 # searoute-ts web demo
 
 Interactive map demo for [`searoute-ts`](https://www.npmjs.com/package/searoute-ts).
-Click two points on the ocean and get a real shipping route — with canal
-restrictions, vessel-draft gating, and shareable URLs.
+Close a canal on the globe and see where ships go instead. Pick ports, drag the
+pins, sail the voyage, and share the result as a URL.
 
-Stack: Vite 5 · TypeScript 5 · MapLibre GL · searoute-ts 2.
+Stack: Vite 5 · TypeScript 5 · MapLibre GL 5 (globe) · Natural Earth land · searoute-ts 2.
 
 ## Run locally
 

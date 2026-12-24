@@ -20,130 +20,95 @@
     <meta property="og:image" content="https://mayurrawte.is-a.dev/searoute-ts/og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link
-      rel="stylesheet"
-      href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
-      crossorigin="anonymous"
-    />
     <title>searoute-ts — interactive sea-route demo</title>
   </head>
   <body>
     <div id="app">
-      <aside id="sidebar" data-state="empty">
-        <header class="brand">
-          <h1>
-            <span class="brand-mark">⚓︎</span>
-            <span>searoute-ts</span>
-          </h1>
-          <p class="tagline">Shortest sea route between any two points on Earth</p>
-          <div class="meta-row">
-            <a class="chip" href="https://www.npmjs.com/package/searoute-ts" target="_blank" rel="noopener">npm</a>
-            <a class="chip" href="https://github.com/mayurrawte/searoute-ts" target="_blank" rel="noopener">GitHub</a>
-            <a class="chip" href="https://github.com/mayurrawte/searoute-ts/blob/main/DOCS.md" target="_blank" rel="noopener">Docs</a>
-          </div>
-        </header>
-
-        <section class="card">
-          <h2>Route</h2>
-          <div class="route-inputs">
-            <div class="port-field">
-              <label>
-                <span class="label-prefix" data-pin="origin">A</span>
-                <input
-                  id="origin"
-                  placeholder="origin — port name or code, or click map"
-                  autocomplete="off"
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded="false"
-                  aria-controls="origin-options"
-                />
-              </label>
-              <ul id="origin-options" class="port-options" role="listbox" hidden></ul>
-            </div>
-            <div class="port-field">
-              <label>
-                <span class="label-prefix" data-pin="destination">B</span>
-                <input
-                  id="destination"
-                  placeholder="destination — port name or code, or click map"
-                  autocomplete="off"
-                  role="combobox"
-                  aria-autocomplete="list"
-                  aria-expanded="false"
-                  aria-controls="destination-options"
-                />
-              </label>
-              <ul id="destination-options" class="port-options" role="listbox" hidden></ul>
-            </div>
-          </div>
-
-          <div class="presets">
-            <span class="presets-label">Presets:</span>
-            <span id="preset-buttons"></span>
-          </div>
-
-          <div class="actions">
-            <button id="swap" class="btn">Swap A ⇄ B</button>
-            <button id="reset" class="btn">Reset</button>
-            <button id="share" class="btn btn-primary">Copy share link</button>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>Options</h2>
-          <div class="opt-grid">
-            <label class="opt">
-              <span>Vessel speed</span>
-              <span class="opt-control">
-                <input id="speed" type="number" min="0" max="40" step="1" value="22" />
-                <span class="unit">kn</span>
-              </span>
-            </label>
-            <label class="opt">
-              <span>Vessel draft</span>
-              <span class="opt-control">
-                <input id="draft" type="number" min="0" max="25" step="0.1" value="14" />
-                <span class="unit">m</span>
-              </span>
-            </label>
-          </div>
-
-          <fieldset class="toggles">
-            <legend>Restrictions</legend>
-            <label><input type="checkbox" data-restrict="suez" /> Suez Canal</label>
-            <label><input type="checkbox" data-restrict="babelmandeb" /> Bab-el-Mandeb</label>
-            <label><input type="checkbox" data-restrict="panama" /> Panama Canal</label>
-            <label><input type="checkbox" data-restrict="malacca" /> Malacca Strait</label>
-            <label><input type="checkbox" data-restrict="gibraltar" /> Gibraltar</label>
-            <label><input type="checkbox" data-allow-arctic /> Allow Arctic routes</label>
-          </fieldset>
-        </section>
-
-        <section class="card results" id="results">
-          <h2>Result</h2>
-          <p class="hint">Click any two points on the map, or pick a preset, to compute a route.</p>
-        </section>
-
-        <section class="card code-card" id="code-card" hidden>
-          <h2>Code for this route</h2>
-          <pre id="code-snippet"></pre>
-        </section>
-
-        <footer class="footer">
-          <span>
-            Data:
-            <a href="https://github.com/eurostat/searoute" target="_blank" rel="noopener">Eurostat marnet v3.5</a> · Map:
-            <a href="https://carto.com/" target="_blank" rel="noopener">CARTO</a> ·
-            <a href="routes/">Port-to-port distances</a>
-          </span>
-        </footer>
-      </aside>
+      <header class="top">
+        <strong>searoute-ts</strong>
+        <nav>
+          <a href="https://github.com/mayurrawte/searoute-ts" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://www.npmjs.com/package/searoute-ts" target="_blank" rel="noopener">npm</a>
+          <a href="https://github.com/mayurrawte/searoute-ts/blob/main/DOCS.md" target="_blank" rel="noopener">Docs</a>
+          <a href="routes/">Port distances</a>
+        </nav>
+      </header>
 
       <main id="map-wrap">
         <div id="map"></div>
-        <div id="hint" class="hint-overlay">Click the map to set <strong>A</strong> (origin)</div>
+        <div id="hint" class="hint-overlay">Click the globe to set <strong>A</strong> (origin)</div>
+        <div id="voyage" class="voyage" hidden>
+          <button id="play" aria-label="Pause the ship"></button>
+          <input id="scrub" type="range" min="0" max="1000" value="0" aria-label="Position on the voyage" />
+          <output id="day"></output>
+        </div>
       </main>
+
+      <aside id="sidebar" inert>
+        <h1>Close a canal. See where ships go.</h1>
+
+        <div class="route-inputs">
+            <div class="port-field">
+              <label for="origin">From</label>
+              <input
+                id="origin"
+                placeholder="Port name or code"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="origin-options"
+              />
+              <ul id="origin-options" class="port-options" role="listbox" hidden></ul>
+            </div>
+          <button id="swap" class="swap" aria-label="Swap from and to">⇄</button>
+            <div class="port-field">
+              <label for="destination">To</label>
+              <input
+                id="destination"
+                placeholder="Port name or code"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="destination-options"
+              />
+              <ul id="destination-options" class="port-options" role="listbox" hidden></ul>
+            </div>
+        </div>
+
+        <div id="preset-buttons" class="presets"><button id="random" class="preset-btn random">Surprise me</button></div>
+
+        <section id="results" class="results" aria-live="polite"></section>
+
+        <div class="actions">
+          <button id="share" class="btn btn-primary">Copy link</button>
+          <button id="reset" class="btn">Start again</button>
+        </div>
+
+        <details>
+          <summary>Ship and passages</summary>
+          <div class="opt-grid">
+            <label>Speed, knots <input id="speed" type="number" min="1" max="40" step="1" value="22" /></label>
+            <label>Draught, metres <input id="draft" type="number" min="0" max="25" step="0.1" value="14" /></label>
+          </div>
+          <fieldset id="passages" class="toggles">
+            <legend>Closed passages</legend>
+          </fieldset>
+          <label class="arctic"><input type="checkbox" data-allow-arctic /> Allow Arctic routes</label>
+        </details>
+
+        <details id="code-card" open hidden>
+          <summary>Code for this route</summary>
+          <pre id="code-snippet"></pre>
+        </details>
+
+        <footer>
+          Sea network: <a href="https://github.com/eurostat/searoute" target="_blank" rel="noopener">Eurostat</a>.
+          Land: <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>.
+          Not for navigation.
+        </footer>
+      </aside>
     </div>
 
     <script type="module" src="/src/main.ts"></script>
