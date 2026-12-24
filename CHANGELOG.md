@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.3.3 — 2026-12-24
+
+### Fixed
+- `returnPassages` no longer reports `malacca` for routes that only start or end
+  at Singapore, such as Singapore to Shanghai or Sydney. The area used to detect
+  the strait included Singapore and part of Malaysia's east coast. Routes are
+  unchanged.
+- Routes past Jeju, South Korea, such as Shanghai to Busan, no longer run across
+  the island. They go around it and are slightly longer. This applies to all three
+  bundled networks.
+
 ## 2.3.2 — 2026-12-24
 
 ### Changed

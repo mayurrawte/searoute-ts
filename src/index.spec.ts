@@ -283,6 +283,15 @@ test('returnPassages flags traversed straits on a default Asia→Europe route', 
   t.true(p.has('gibraltar'), 'should traverse Gibraltar');
 });
 
+test('returnPassages leaves out Malacca for routes that start at Singapore and head away from it', (t) => {
+  for (const destination of [SHANGHAI, SYDNEY]) {
+    const route = seaRoute(SINGAPORE, destination, { returnPassages: true });
+    t.false((route.properties.passages ?? []).includes('malacca'));
+  }
+  const west = seaRoute(SINGAPORE, ROTTERDAM, { returnPassages: true });
+  t.true((west.properties.passages ?? []).includes('malacca'));
+});
+
 // ── Arctic gating ───────────────────────────────────────────────────────────
 
 test('arctic passages are blocked by default', (t) => {

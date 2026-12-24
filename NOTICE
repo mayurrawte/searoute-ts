@@ -6,7 +6,8 @@ licence text is in LICENSES/EUPL-1.2.txt.
 The marnet networks in this package are modified from the Eurostat originals
 (EUPL-1.2, Art. 5). The GeoPackage files were converted to GeoJSON and then to a
 JSON-string CommonJS asset by scripts/build-marnet.cjs, with vertices at
-longitude 180 rewritten to -180.
+longitude 180 rewritten to -180 and two lines at Jeju, South Korea, bent around the
+island.
 
 Port data (src/ports/data.ts) is derived from marchah/sea-ports, licensed under
 the MIT licence.
