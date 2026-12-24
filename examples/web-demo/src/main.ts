@@ -1,7 +1,9 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/newsreader/opsz.css';
 import {
+  CANAL_MAX_DRAFT_M,
   NoRouteError,
   type Passage,
   seaRoute,
@@ -14,54 +16,69 @@ import landUrl from 'world-atlas/land-50m.json?url';
 import { buildTrack, fixRing, globeView, type LngLat, positionAt, type Track } from './geo.js';
 import { ALL_PORTS, findPort, portLabel, type PortOption, searchPorts } from './ports.js';
 import { PRESETS, type Preset } from './presets.js';
-import { fmtCoord, parsePlace, type Place, readUrl, writeUrl, type UrlState } from './url-state.js';
+import { fmtCoord, inRange, parsePlace, type Place, readUrl, writeUrl, type UrlState } from './url-state.js';
 import './style.css';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Nautical chart colours: buff land, pale water, magenta for the route.
 const COLORS = {
-  sea: '#f6fbfd',
-  land: '#efdc9e',
-  coast: '#8a7a3c',
-  grid: '#c4dbe6',
-  route: '#ad0068',
-  open: '#5d7381',
-  port: '#3f5663',
+  sea: '#0c0f11',
+  land: '#4b5358',
+  coast: '#98a2a8',
+  grid: '#232b30',
+  route: '#ffa229',
+  open: '#c3cbd0',
+  port: '#aeb7bd',
 };
 
-const map = new maplibregl.Map({
-  container: 'map',
-  style: {
-    version: 8,
-    projection: { type: 'globe' },
-    sources: {
-      // Detail for placing pins, once zoomed in past the chart. The Carto basemaps
-      // reject cross-origin requests without an API key (issue #4).
-      osm: {
-        type: 'raster',
-        tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
-        tileSize: 256,
-        maxzoom: 19,
-        attribution:
-          '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors',
+let map: maplibregl.Map;
+try {
+  map = new maplibregl.Map({
+    container: 'map',
+    style: {
+      version: 8,
+      projection: { type: 'globe' },
+      sources: {
+        // Detail for placing pins, once zoomed in past the chart. The Carto basemaps
+        // reject cross-origin requests without an API key (issue #4).
+        osm: {
+          type: 'raster',
+          tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+          tileSize: 256,
+          maxzoom: 19,
+          attribution:
+            '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> contributors',
+        },
       },
+      layers: [
+        { id: 'sea', type: 'background', paint: { 'background-color': COLORS.sea } },
+        {
+          id: 'osm',
+          type: 'raster',
+          source: 'osm',
+          minzoom: 6,
+          paint: {
+            'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 7, 1],
+            // Min above max inverts the light street map into a dark one.
+            'raster-brightness-min': 0.8,
+            'raster-brightness-max': 0,
+            'raster-saturation': -1,
+          },
+        },
+      ],
     },
-    layers: [
-      { id: 'sea', type: 'background', paint: { 'background-color': COLORS.sea } },
-      {
-        id: 'osm',
-        type: 'raster',
-        source: 'osm',
-        minzoom: 6,
-        paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0, 7, 1] },
-      },
-    ],
-  },
-  center: [40, 15],
-  zoom: 1.5,
-  attributionControl: false,
-});
+    center: [40, 15],
+    zoom: 1.5,
+    attributionControl: false,
+  });
+} catch (err) {
+  const sidebar = document.querySelector<HTMLElement>('#sidebar')!;
+  sidebar.inert = false;
+  sidebar.innerHTML = `<h1>The globe can't start here.</h1>
+    <p>It needs WebGL, which this browser has turned off or doesn't support. Try another browser, or turn on hardware acceleration.</p>
+    <p><a href="routes/">Port-to-port distances</a> work without it.</p>`;
+  throw err;
+}
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
 map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-left');
 
@@ -79,6 +96,8 @@ const CANALS: Canal[] = [
 ];
 const VOYAGE_MS = 14_000;
 const VOYAGE_BAR = 76; // px at the foot of the map
+const NEAR_SEA_KM = 80;
+const MAX_SNAP_KM = 500;
 
 const state: UrlState = readUrl();
 if (!state.origin && !state.destination) {
@@ -87,6 +106,7 @@ if (!state.origin && !state.destination) {
 }
 const markers: Partial<Record<Side, maplibregl.Marker>> = {};
 let dragging = false;
+let dragFrame = 0;
 let drawFrame = 0;
 let track: Track | undefined;
 let shipMarker: maplibregl.Marker | undefined;
@@ -95,7 +115,7 @@ let voyageDays = 0;
 let playing = !reducedMotion;
 const canalButtons = new Map<Passage, HTMLButtonElement>();
 const canalBoxes = new Map<Passage, HTMLInputElement>();
-const landData = fetch(landUrl).then((r) => r.json());
+const landData = fetch(landUrl).then((r) => r.json()).catch(() => undefined);
 
 // ── DOM ─────────────────────────────────────────────────────────────────────
 
@@ -162,10 +182,9 @@ function setPin(side: Side, place: Place) {
     dragging = true;
     name.textContent = '';
   });
-  let frame = 0;
   marker.on('drag', () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
+    cancelAnimationFrame(dragFrame);
+    dragFrame = requestAnimationFrame(() => {
       // Dragged off the port, so the code no longer describes this point.
       state[side] = placeAt(marker.getLngLat());
       updateInputs();
@@ -173,7 +192,7 @@ function setPin(side: Side, place: Place) {
     });
   });
   marker.on('dragend', () => {
-    cancelAnimationFrame(frame);
+    cancelAnimationFrame(dragFrame);
     dragging = false;
     state[side] = placeAt(marker.getLngLat());
     updateInputs();
@@ -238,6 +257,7 @@ function showRoute() {
   if (!state.origin || !state.destination) return;
   flyTo([state.origin.coord, ...(track?.points ?? []), state.destination.coord]);
   share = 0;
+  moveShip();
   if (reducedMotion) return;
   cancelAnimationFrame(drawFrame);
   const started = performance.now();
@@ -266,6 +286,7 @@ function attachPortPicker(side: Side, input: HTMLInputElement) {
     list.hidden = true;
     list.replaceChildren();
     input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
     options = [];
     active = -1;
   };
@@ -274,6 +295,7 @@ function attachPortPicker(side: Side, input: HTMLInputElement) {
     for (const [i, li] of [...list.children].entries()) {
       li.setAttribute('aria-selected', String(i === active));
     }
+    input.setAttribute('aria-activedescendant', list.children[active].id);
   };
 
   const choose = (port: PortOption) => {
@@ -288,8 +310,9 @@ function attachPortPicker(side: Side, input: HTMLInputElement) {
     options = searchPorts(query);
     if (options.length === 0) return close();
     list.replaceChildren(
-      ...options.map((port) => {
+      ...options.map((port, i) => {
         const li = document.createElement('li');
+        li.id = `${side}-option-${i}`;
         li.setAttribute('role', 'option');
         li.setAttribute('aria-selected', 'false');
         li.append(`${port.name}, ${port.country} `);
@@ -310,6 +333,7 @@ function attachPortPicker(side: Side, input: HTMLInputElement) {
 
   input.addEventListener('input', () => {
     active = -1;
+    input.removeAttribute('aria-activedescendant');
     open(input.value);
   });
 
@@ -318,7 +342,8 @@ function attachPortPicker(side: Side, input: HTMLInputElement) {
     if (options.length === 0) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      active = (active + (e.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length;
+      if (e.key === 'ArrowDown') active = (active + 1) % options.length;
+      else active = active <= 0 ? options.length - 1 : active - 1;
       highlight();
       list.children[active]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
@@ -345,21 +370,25 @@ function shipOptions() {
     allowArctic: state.allowArctic,
     vesselDraftMeters: state.draftMeters > 0 ? state.draftMeters : undefined,
     speedKnots: state.speedKnots,
+    maxSnapDistanceKm: MAX_SNAP_KM,
   };
 }
 
 function recompute() {
-  state.speedKnots = Number(speedInput.value) || 22;
-  state.draftMeters = Number(draftInput.value) || 0;
+  state.speedKnots = inRange(speedInput.value, 1, 40, state.speedKnots);
+  state.draftMeters = inRange(draftInput.value, 0, 25, state.draftMeters);
   state.allowArctic = arcticToggle.checked;
+  const shallow = CANALS.filter((c) => state.draftMeters > (CANAL_MAX_DRAFT_M[c.passage] ?? Infinity)).map((c) => c.name);
   for (const { passage, name } of CANALS) {
     const closed = state.restrictions.includes(passage);
     const button = canalButtons.get(passage)!;
     button.setAttribute('aria-pressed', String(closed));
-    button.textContent = closed ? `${name} closed` : name;
+    const tooShallow = shallow.includes(name);
+    button.classList.toggle('shallow', tooShallow);
+    button.textContent = closed ? `${name} closed` : tooShallow ? `${name} too shallow` : name;
     canalBoxes.get(passage)!.checked = closed;
     button.title = closed ? `Open ${name}` : `Close ${name}`;
-    button.setAttribute('aria-label', name);
+    button.setAttribute('aria-label', tooShallow ? `${name}, too shallow for this ship` : name);
   }
   // Safari blocks pages that rewrite the address on every frame of a drag.
   if (!dragging) writeUrl(state);
@@ -380,10 +409,10 @@ function recompute() {
       ? seaRoute(from, to, { ...options, restrictions: state.restrictions })
       : open;
     drawRoute(route, open);
-    renderResults(route, open);
+    renderResults(route, open, undefined, shallow);
   } catch (err) {
     drawRoute(undefined, open);
-    renderResults(undefined, undefined, err as Error);
+    renderResults(undefined, open, err as Error);
   }
 }
 
@@ -411,7 +440,7 @@ function moveShip() {
   const { at, heading } = positionAt(track, share);
   shipMarker!.setLngLat(at).setRotation(heading);
   scrub.value = String(Math.round(share * 1000));
-  const day = `Day ${(share * voyageDays).toFixed(1)} of ${voyageDays.toFixed(1)}`;
+  const day = `Day ${(Math.min(share, 1) * voyageDays).toFixed(1)} of ${voyageDays.toFixed(1)}`;
   dayLabel.textContent = day;
   scrub.setAttribute('aria-valuetext', day);
 }
@@ -425,13 +454,15 @@ function setPlaying(on: boolean) {
 const KM_TO_NM = 1 / 1.852;
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
-function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Error) {
+function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Error, shallow: string[] = []) {
   codeCard.hidden = !route;
   if (err) {
     const msg = err instanceof SnapFailedError
-      ? `Couldn't snap ${err.side} to the network (nearest is ${err.distanceKm.toFixed(0)} km away).`
+      ? `Pin ${err.side === 'origin' ? 'A' : 'B'} is ${fmt(err.distanceKm)} km from the nearest sea route. Move it closer to the coast.`
       : err instanceof NoRouteError
-      ? 'No sea route is left. Open a passage to let ships through.'
+      ? open
+        ? 'No sea route is left. Open a passage to let ships through.'
+        : 'There is no sea route between these two points. Try moving one of them.'
       : err.message;
     resultsEl.innerHTML = `<div class="error-box">${escapeHtml(msg)}</div>`;
     return;
@@ -454,16 +485,25 @@ function renderResults(route?: SeaRouteFeature, open?: SeaRouteFeature, err?: Er
     ? `${fmt(extraKm)} km further with ${closedNames} closed.`
     : closed.length
     ? `Closing ${closedNames} makes no difference to this route.`
-    : 'Every passage is open. Tap one on the globe to close it.';
+    : 'Tap a passage on the globe to close it.';
+  const warnings = [];
+  if (shallow.length) {
+    warnings.push(`${new Intl.ListFormat('en').format(shallow)} ${shallow.length > 1 ? 'are' : 'is'} too shallow for a ${state.draftMeters} m draught, so this ship can't use ${shallow.length > 1 ? 'them' : 'it'}.`);
+  }
+  for (const [pin, km] of [['A', p.originSnapKm], ['B', p.destinationSnapKm]] as const) {
+    if (km > NEAR_SEA_KM) warnings.push(`Pin ${pin} is ${fmt(km)} km from the sea route. That gap is not counted.`);
+  }
+  const inland = Math.max(p.originSnapKm, p.destinationSnapKm) > NEAR_SEA_KM;
 
   resultsEl.innerHTML = `
     <div class="headline">${headline}</div>
     <p class="note">${note}</p>
+    ${warnings.map((w) => `<p class="warning">${w}</p>`).join('')}
     <div class="bar-row"><span>This route</span><b>${fmt(p.length)} km</b></div>
     ${longer ? `<div class="bar"></div>
-    <div class="bar-row"><span>All passages open</span><span>${fmt(open.properties.length)} km</span></div>
+    <div class="bar-row"><span>With nothing closed</span><span>${fmt(open.properties.length)} km</span></div>
     <div class="bar bar-open" style="width:${(100 * open.properties.length) / p.length}%"></div>` : ''}
-    <p class="detail">${fmt(p.length * KM_TO_NM)} nautical miles, ${voyageDays.toFixed(1)} days at ${state.speedKnots} knots, ${p.detourRatio.toFixed(2)} times the straight-line distance.</p>
+    <p class="detail">${fmt(p.length * KM_TO_NM)} nautical miles, ${voyageDays.toFixed(1)} days at ${state.speedKnots} knots${inland ? '' : `, ${p.detourRatio.toFixed(2)} times the straight-line distance`}.</p>
   `;
   codeSnippet.textContent = generateCode();
 }
@@ -501,7 +541,7 @@ function escapeHtml(s: string): string {
 
 map.on('click', (e) => {
   // Pins and passage buttons sit on top of the map and handle their own clicks.
-  if (e.originalEvent.target !== map.getCanvas()) return;
+  if (!shipMarker || e.originalEvent.target !== map.getCanvas()) return;
   const port = map.queryRenderedFeatures(e.point, { layers: ['ports'] })[0];
   const place = port ? parsePlace(port.properties.code)! : placeAt(e.lngLat);
 
@@ -530,6 +570,9 @@ map.on('click', (e) => {
   popup.addTo(map);
 });
 
+// MapLibre ends a marker drag on touchend only, so an interrupted touch would never finish.
+map.on('touchcancel', () => map.fire('touchend'));
+
 const portTip = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'port-tip' });
 map.on('mousemove', 'ports', (e) => {
   const port = findPort(e.features![0].properties.code)!;
@@ -545,7 +588,11 @@ map.on('mouseleave', 'ports', () => {
 
 arcticToggle.addEventListener('change', reroute);
 speedInput.addEventListener('input', recompute);
-draftInput.addEventListener('change', recompute);
+speedInput.addEventListener('change', () => (speedInput.value = String(state.speedKnots)));
+draftInput.addEventListener('change', () => {
+  recompute();
+  draftInput.value = String(state.draftMeters);
+});
 
 playButton.addEventListener('click', () => {
   if (share >= 1) share = 0;
@@ -586,7 +633,7 @@ $<HTMLButtonElement>('#random').addEventListener('click', () => {
         ...shipOptions(),
         restrictions: state.restrictions,
       }).properties;
-      if (length < 3000 || originSnapKm > 80 || destinationSnapKm > 80) continue;
+      if (length < 3000 || originSnapKm > NEAR_SEA_KM || destinationSnapKm > NEAR_SEA_KM) continue;
     } catch {
       continue;
     }
@@ -613,6 +660,7 @@ $<HTMLButtonElement>('#share').addEventListener('click', async () => {
 // ── Initial state ───────────────────────────────────────────────────────────
 
 map.on('load', async () => {
+  map.setSky({ 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 4, 0.45, 6, 0] });
   const empty = { type: 'FeatureCollection' as const, features: [] };
   const line = { 'line-cap': 'round', 'line-join': 'round' } as const;
   const lines: LngLat[][] = [];
@@ -654,6 +702,13 @@ map.on('load', async () => {
     source: 'open-route',
     layout: line,
     paint: { 'line-color': COLORS.open, 'line-width': 2.5, 'line-dasharray': [0.5, 2.5] },
+  });
+  map.addLayer({
+    id: 'route-glow',
+    type: 'line',
+    source: 'route',
+    layout: line,
+    paint: { 'line-color': COLORS.route, 'line-width': 22, 'line-blur': 18, 'line-opacity': 0.45 },
   });
   map.addLayer({
     id: 'route-line',
@@ -698,6 +753,11 @@ map.on('load', async () => {
   requestAnimationFrame(sail);
 
   const topology = await landData;
+  if (!topology) {
+    map.setLayerZoomRange('osm', 0, 24);
+    map.setPaintProperty('osm', 'raster-opacity', 1);
+    return;
+  }
   const land = feature(topology, topology.objects.land) as unknown as {
     features: { geometry: { coordinates: LngLat[][][] } }[];
   };

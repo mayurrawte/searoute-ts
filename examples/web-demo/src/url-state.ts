@@ -24,7 +24,7 @@ function parseCoord(s: string): [number, number] | undefined {
   const parts = s.split(',');
   if (parts.length !== 2 || parts.some((p) => p.trim() === '')) return undefined;
   const [lon, lat] = parts.map(Number);
-  if (!Number.isFinite(lon) || !Number.isFinite(lat)) return undefined;
+  if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 90)) return undefined;
   return [lon, lat];
 }
 
@@ -64,6 +64,12 @@ const KNOWN_PASSAGES: Passage[] = [
   'northeast',
 ];
 
+/** The number in `raw`, or `fallback` when it is blank or out of range. */
+export function inRange(raw: string | null, min: number, max: number, fallback: number): number {
+  const n = Number(raw);
+  return raw?.trim() && n >= min && n <= max ? n : fallback;
+}
+
 export function readUrl(): UrlState {
   const u = new URL(window.location.href);
   const origin = parsePlace(u.searchParams.get('from'));
@@ -73,8 +79,8 @@ export function readUrl(): UrlState {
     .filter(Boolean) as Passage[];
   const restrictions = restrictionsRaw.filter((r) => KNOWN_PASSAGES.includes(r));
   const allowArctic = u.searchParams.get('arctic') === '1';
-  const speedKnots = Number(u.searchParams.get('speed')) || DEFAULT_STATE.speedKnots;
-  const draftMeters = Number(u.searchParams.get('draft')) || DEFAULT_STATE.draftMeters;
+  const speedKnots = inRange(u.searchParams.get('speed'), 1, 40, DEFAULT_STATE.speedKnots);
+  const draftMeters = inRange(u.searchParams.get('draft'), 0, 25, DEFAULT_STATE.draftMeters);
   return {
     ...DEFAULT_STATE,
     origin,

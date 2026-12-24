@@ -1,13 +1,15 @@
 :root {
-  color-scheme: light;
-  --bg: #c9e3ee;
-  --panel: #ffffff;
-  --ink: #14252f;
-  --sub: #3f5663;
-  --line: #7fa3b5;
-  --route: #ad0068;
-  --on-route: #ffffff;
-  --open: #5d7381;
+  color-scheme: dark;
+  --bg: #000;
+  --panel: #0c0e10;
+  --ink: #f4f5f6;
+  --sub: #a6adb2;
+  --line: rgb(214 235 253 / 0.2);
+  --line-strong: rgb(214 235 253 / 0.42);
+  --glass: linear-gradient(rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.05));
+  --route: #ffa229;
+  --on-route: #1c0f00;
+  --open: #8d979e;
 }
 
 * {
@@ -46,11 +48,11 @@ a {
 }
 
 a:hover {
-  color: var(--route);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 3px solid var(--route);
+  outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
 
@@ -76,8 +78,14 @@ a:hover {
 
 .top nav {
   display: flex;
-  gap: 14px;
-  font-size: 15px;
+  gap: 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sub);
+}
+
+.top nav a {
+  text-decoration: none;
 }
 
 #sidebar {
@@ -86,7 +94,8 @@ a:hover {
   padding: 12px 4px 28px 36px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 22px;
+  scrollbar-color: var(--line) transparent;
 }
 
 #sidebar > * {
@@ -94,12 +103,14 @@ a:hover {
 }
 
 h1 {
-  margin: 0;
-  font-size: 38px;
-  line-height: 1.05;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  margin: 14px 0 0;
+  padding-bottom: 0.12em;
+  font: 400 56px/1 'Newsreader Variable', Georgia, serif;
+  letter-spacing: -0.03em;
   text-wrap: balance;
+  background: linear-gradient(to right bottom, #fff 35%, rgb(255 255 255 / 0.55));
+  background-clip: text;
+  color: transparent;
 }
 
 .route-inputs {
@@ -125,12 +136,12 @@ input:not([type='checkbox'], [type='range']) {
   height: 46px;
   margin-top: 4px;
   padding: 0 12px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
   color: var(--ink);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
 }
 
@@ -160,7 +171,8 @@ input:not([type='checkbox'], [type='range']) {
   list-style: none;
   background: var(--panel);
   border-radius: 12px;
-  box-shadow: 0 8px 28px rgb(10 30 45 / 0.28);
+  border: 1px solid var(--line);
+  box-shadow: 0 16px 40px #000;
 }
 
 .port-field:last-child .port-options {
@@ -176,8 +188,7 @@ input:not([type='checkbox'], [type='range']) {
 
 .port-options li:hover,
 .port-options li[aria-selected='true'] {
-  background: var(--route);
-  color: var(--on-route);
+  background: rgb(214 235 253 / 0.14);
 }
 
 .port-code {
@@ -198,26 +209,19 @@ input:not([type='checkbox'], [type='range']) {
   flex: none;
   min-height: 38px;
   padding: 0 14px;
-  border: 1.5px solid var(--line);
+  border: 1px solid var(--line);
   border-radius: 19px;
   background: none;
   font-size: 14px;
 }
 
 .preset-btn:hover {
-  background: var(--panel);
+  border-color: var(--line-strong);
 }
 
 .random {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
+  background: var(--glass);
   font-weight: 600;
-}
-
-.random:hover {
-  background: var(--route);
-  color: var(--on-route);
 }
 
 .results p {
@@ -225,10 +229,10 @@ input:not([type='checkbox'], [type='range']) {
 }
 
 .headline {
-  font-size: 56px;
+  font-size: 60px;
   line-height: 1;
-  font-weight: 650;
-  letter-spacing: -0.03em;
+  font-weight: 450;
+  letter-spacing: -0.045em;
   color: var(--route);
 }
 
@@ -245,10 +249,18 @@ input:not([type='checkbox'], [type='range']) {
 }
 
 .bar {
-  height: 11px;
-  margin-top: 3px;
-  border-radius: 6px;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
   background: var(--route);
+}
+
+.results .warning {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid rgb(255 162 41 / 0.45);
+  border-radius: 10px;
+  font-size: 15px;
 }
 
 .bar-open {
@@ -263,10 +275,8 @@ input:not([type='checkbox'], [type='range']) {
 
 .error-box {
   padding: 14px 16px;
+  border: 1px solid rgb(255 162 41 / 0.45);
   border-radius: 10px;
-  background: var(--route);
-  color: var(--on-route);
-  font-weight: 600;
 }
 
 .actions {
@@ -277,18 +287,21 @@ input:not([type='checkbox'], [type='range']) {
 .btn {
   min-height: 44px;
   padding: 0 18px;
-  border: 1.5px solid var(--ink);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: none;
   font-weight: 600;
 }
 
-.btn-primary {
-  background: var(--ink);
-  color: var(--bg);
+.btn:hover {
+  border-color: var(--line-strong);
 }
 
-summary {
+.btn-primary {
+  background: var(--glass);
+}
+
+#sidebar summary {
   min-height: 32px;
   font-weight: 600;
   cursor: pointer;
@@ -336,7 +349,8 @@ pre {
   margin: 4px 0 0;
   padding: 14px 16px;
   overflow-x: auto;
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
   background: var(--panel);
   font: 13px/1.55 ui-monospace, Menlo, monospace;
 }
@@ -366,9 +380,9 @@ footer {
   left: 50%;
   translate: -50% 0;
   padding: 10px 18px;
+  border: 1px solid var(--line);
   border-radius: 22px;
-  background: var(--ink);
-  color: var(--bg);
+  background: var(--panel);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -383,9 +397,9 @@ footer {
   align-items: center;
   width: min(440px, calc(100% - 32px));
   padding: 6px 18px 6px 6px;
+  border: 1px solid var(--line);
   border-radius: 28px;
-  background: var(--panel);
-  box-shadow: 0 4px 18px rgb(10 30 45 / 0.2);
+  background: rgb(12 14 16 / 0.86);
 }
 
 #play {
@@ -394,7 +408,7 @@ footer {
   height: 44px;
   border: 0;
   border-radius: 50%;
-  background: var(--route);
+  background: var(--ink);
 }
 
 #play::before {
@@ -403,7 +417,7 @@ footer {
   width: 14px;
   height: 16px;
   margin: auto;
-  background: var(--on-route);
+  background: var(--bg);
   clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%);
 }
 
@@ -431,9 +445,9 @@ footer {
 .canal {
   min-height: 40px;
   padding: 0 13px;
-  border: 2px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 20px;
-  background: var(--panel);
+  background: rgb(12 14 16 / 0.86);
   color: var(--ink);
   font-size: 14px;
   font-weight: 600;
@@ -441,7 +455,12 @@ footer {
 }
 
 .canal:hover {
-  border-color: var(--route);
+  border-color: var(--ink);
+}
+
+.canal.shallow {
+  border-style: dashed;
+  color: var(--sub);
 }
 
 .canal[aria-pressed='true'] {
@@ -456,10 +475,10 @@ footer {
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 3px solid var(--route);
+  border: 0;
   border-radius: 50%;
-  background: var(--panel);
-  color: var(--ink);
+  background: var(--ink);
+  color: var(--bg);
   font-size: 14px;
   font-weight: 700;
   cursor: grab;
@@ -468,9 +487,10 @@ footer {
 .pin span {
   position: absolute;
   top: 100%;
+  color: var(--ink);
   font-size: 15px;
   white-space: nowrap;
-  text-shadow: 0 0 4px var(--panel), 0 0 4px var(--panel), 0 0 4px var(--panel);
+  text-shadow: 0 0 4px #000, 0 0 4px #000, 0 0 4px #000;
   pointer-events: none;
 }
 
@@ -484,7 +504,7 @@ footer {
 .ship svg {
   display: block;
   fill: var(--ink);
-  stroke: var(--panel);
+  stroke: var(--bg);
   stroke-width: 2;
 }
 
@@ -495,6 +515,7 @@ footer {
 
 .maplibregl-popup-content {
   padding: 12px 14px;
+  border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--panel);
   color: var(--ink);
@@ -517,16 +538,36 @@ footer {
 
 .place-menu button {
   min-height: 40px;
-  border: 1.5px solid var(--ink);
+  border: 1px solid var(--line);
   border-radius: 8px;
   background: none;
   font-weight: 600;
 }
 
 .place-menu button:hover {
-  background: var(--route);
-  border-color: var(--route);
-  color: var(--on-route);
+  border-color: var(--ink);
+}
+
+.maplibregl-ctrl-group {
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(1);
+}
+
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background-color: var(--panel);
+  color: var(--sub);
+}
+
+.maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1);
 }
 
 @media (max-width: 860px) {
@@ -548,7 +589,8 @@ footer {
   }
 
   h1 {
-    font-size: 26px;
+    margin-top: 0;
+    font-size: 36px;
   }
 
   .headline {
