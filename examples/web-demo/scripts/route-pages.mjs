@@ -328,7 +328,7 @@ function pageHead({ title, description, url, root, ogType, jsonLd }) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark light" />
+    <meta name="color-scheme" content="dark" />
     <title>${esc(title)}</title>
     <meta name="description" content="${esc(description)}" />
     <link rel="canonical" href="${url}" />
@@ -340,12 +340,14 @@ function pageHead({ title, description, url, root, ogType, jsonLd }) {
     <meta property="og:image" content="${SITE}og.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="${root}favicon.svg" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="${root}routes/newsreader-latin-opsz-normal.woff2" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="${root}routes/instrument-sans-latin-wght-normal.woff2" />
     <link rel="stylesheet" href="${root}routes/route.css" />
     <script type="application/ld+json">${JSON.stringify(jsonLd).replace(/</g, '\\u003c')}</script>
   </head>
   <body>
     <main>
-      <nav class="crumbs"><a href="${root}">⚓︎ searoute-ts</a> › <a href="${root}routes/">Routes</a></nav>
+      <nav class="top"><a class="brand" href="${root}">searoute-ts</a> <a href="${root}">Demo</a> <a href="${root}routes/">Port distances</a> <a href="https://github.com/mayurrawte/searoute-ts">GitHub</a></nav>
 `;
 }
 
