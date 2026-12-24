@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- Snapping a point to the network no longer measures the exact distance to every
+  line. Lines that cannot be the nearest are skipped, which makes a typical
+  `seaRoute` call about 10 times faster after the first one. Snapped points and
+  routes are unchanged.
+
 ## 2.3.1 — 2026-10-14
 
 ### Changed
