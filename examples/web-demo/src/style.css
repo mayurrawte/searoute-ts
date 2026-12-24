@@ -1,13 +1,13 @@
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#c9e3ee, #0f2230);
-  --panel: light-dark(#ffffff, #1b3a4e);
-  --ink: light-dark(#14252f, #eef6fa);
-  --sub: light-dark(#3f5663, #b3c7d2);
-  --line: light-dark(#7fa3b5, #57798c);
-  --route: light-dark(#ad0068, #ff8ccb);
-  --on-route: light-dark(#ffffff, #2b0019);
-  --open: light-dark(#5d7381, #9fb6c3);
+  color-scheme: light;
+  --bg: #c9e3ee;
+  --panel: #ffffff;
+  --ink: #14252f;
+  --sub: #3f5663;
+  --line: #7fa3b5;
+  --route: #ad0068;
+  --on-route: #ffffff;
+  --open: #5d7381;
 }
 
 * {
