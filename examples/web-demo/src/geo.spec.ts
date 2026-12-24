@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildTrack, fixRing, globeView, type LngLat, positionAt, unwrapLine } from './geo.js';
+import { buildTrack, globeView, type LngLat, positionAt } from './geo.js';
+import { fixRing, unwrapLine } from './rings.js';
 
 describe('unwrapLine', () => {
   it('returns an empty array for empty input', () => {

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
+  landPath,
   computeRoute,
   LANES,
   portUrl,
@@ -130,6 +131,29 @@ describe('renderRoutePage', () => {
 
   it('needs no script to read', () => {
     expect(html.replace(/<script type="application\/ld\+json">.*?<\/script>/s, '')).not.toContain('<script');
+  });
+});
+
+describe('landPath', () => {
+  // One pixel per degree, with the west edge at `west` and the top at `north`.
+  const land = (west, north, w, h) => landPath((lon) => lon - west, (lat) => north - lat, w, h);
+
+  it('fills a map that is all land, and leaves open ocean empty', () => {
+    expect(land(20, 10, 5, 5)).toMatch(/^M[^Mz]+z$/);
+    const [x, y, ...steps] = land(20, 10, 5, 5).match(/-?\d*\.?\d+/g).map(Number);
+    const xs = [x];
+    const ys = [y];
+    for (let i = 0; i < steps.length; i += 2) {
+      xs.push(xs.at(-1) + steps[i]);
+      ys.push(ys.at(-1) + steps[i + 1]);
+    }
+    for (const axis of [xs, ys]) expect([Math.min(...axis), Math.max(...axis)]).toEqual([0, 5]);
+    expect(land(-40, 30, 5, 5)).toBe('');
+  });
+
+  it('draws the same land on a map shifted past the antimeridian', () => {
+    expect(land(200, 60, 80, 50).length).toBeGreaterThan(100);
+    expect(land(200, 60, 80, 50)).toBe(land(-160, 60, 80, 50));
   });
 });
 

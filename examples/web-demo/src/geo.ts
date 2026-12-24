@@ -1,30 +1,6 @@
-export type LngLat = [number, number];
+import { unwrapLine } from './rings.js';
 
-/**
- * Unwrap a [-180, 180]-wrapped line so it renders continuously across the
- * antimeridian: each longitude is shifted by a multiple of 360° until the
- * step from the previous point is the short way round. MapLibre handles
- * out-of-range longitudes natively (issue #5).
- */
-export function unwrapLine(coords: LngLat[]): LngLat[] {
-  if (coords.length === 0) return [];
-  const out: LngLat[] = [[coords[0][0], coords[0][1]]];
-  let offset = 0;
-  for (let i = 1; i < coords.length; i++) {
-    let lon = coords[i][0] + offset;
-    const prev = out[i - 1][0];
-    while (lon - prev > 180) {
-      offset -= 360;
-      lon -= 360;
-    }
-    while (lon - prev <= -180) {
-      offset += 360;
-      lon += 360;
-    }
-    out.push([lon, coords[i][1]]);
-  }
-  return out;
-}
+export type LngLat = [number, number];
 
 type Vec = [number, number, number];
 
@@ -115,17 +91,4 @@ export function globeView(points: LngLat[], width: number, height: number): { ce
   const center = toLngLat(mid);
   // A globe of zoom z has radius 512 * 2^z / 2π at the equator, larger towards the poles.
   return { center, zoom: Math.log2((radius * 2 * Math.PI * Math.cos(center[1] * RAD)) / 512) };
-}
-
-/**
- * Make a land outline safe to draw: rings that cross the antimeridian become
- * continuous, and Antarctica, which circles the pole, is closed along it.
- */
-export function fixRing(ring: LngLat[]): LngLat[] {
-  const out = unwrapLine(ring);
-  const first = out[0];
-  const last = out[out.length - 1];
-  if (Math.abs(last[0] - first[0]) > 180) out.push([last[0], -90], [first[0], -90], first);
-  const west = Math.min(...out.map((p) => p[0]));
-  return west < -180 ? out.map(([lon, lat]) => [lon + 360, lat]) : out;
 }

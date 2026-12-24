@@ -13,9 +13,10 @@ import {
 import { feature } from 'topojson-client';
 import landUrl from 'world-atlas/land-50m.json?url';
 
-import { buildTrack, fixRing, globeView, type LngLat, positionAt, type Track } from './geo.js';
+import { buildTrack, globeView, type LngLat, positionAt, type Track } from './geo.js';
 import { ALL_PORTS, findPort, portLabel, type PortOption, searchPorts } from './ports.js';
 import { PRESETS, type Preset } from './presets.js';
+import { fixRing } from './rings.js';
 import { fmtCoord, inRange, LIMITS, parsePlace, type Place, readUrl, writeUrl, type UrlState } from './url-state.js';
 import './style.css';
 

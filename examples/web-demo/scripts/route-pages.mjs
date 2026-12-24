@@ -6,9 +6,18 @@ import { createRequire } from 'node:module';
 import { CANAL_MAX_DRAFT_M, PASSAGE_BBOXES, seaRoute } from 'searoute-ts';
 import 'searoute-ts/eca';
 import { lookupPort } from 'searoute-ts/ports';
+import { feature } from 'topojson-client';
+
+import { fixRing } from '../src/rings.js';
 
 export const SITE = 'https://mayurrawte.is-a.dev/searoute-ts/';
-const VERSION = createRequire(import.meta.url)('searoute-ts/package.json').version;
+const require = createRequire(import.meta.url);
+const VERSION = require('searoute-ts/package.json').version;
+
+const topology = require('world-atlas/land-50m.json');
+const LAND = feature(topology, topology.objects.land).features.flatMap((f) =>
+  f.geometry.coordinates.flat().map(fixRing),
+);
 
 const SPEEDS = [14, 18, 22];
 // A typical large container ship; the CO₂e figure is only as good as this guess.
@@ -247,6 +256,39 @@ function structuredData(r, url) {
   };
 }
 
+// Land within a w × h map as one SVG path. Each ring is cut at the four edges
+// in turn, then thinned to about a pixel so it adds little to the page.
+export function landPath(x, y, w, h) {
+  const edges = [[0, 0, 1], [0, w, -1], [1, 0, 1], [1, h, -1]];
+  let d = '';
+  for (const ring of LAND) {
+    for (const shift of [-360, 0, 360]) {
+      let points = ring.map(([lon, lat]) => [x(lon + shift), y(lat)]);
+      for (const [axis, edge, side] of edges) {
+        const inside = (p) => (p[axis] - edge) * side >= 0;
+        points = points.flatMap((p, i) => {
+          const prev = points.at(i - 1);
+          if (inside(p) === inside(prev)) return inside(p) ? [p] : [];
+          const t = (edge - prev[axis]) / (p[axis] - prev[axis]);
+          const cut = [prev[0] + t * (p[0] - prev[0]), prev[1] + t * (p[1] - prev[1])];
+          return inside(p) ? [cut, p] : [cut];
+        });
+      }
+      const kept = [];
+      for (const [px, py] of points) {
+        const p = [+px.toFixed(1), +py.toFixed(1)];
+        const last = kept.at(-1);
+        if (!last || Math.hypot(p[0] - last[0], p[1] - last[1]) >= 1.2) kept.push(p);
+      }
+      if (kept.length < 3) continue;
+      // Steps from the previous point compress far better than positions.
+      const steps = kept.slice(1).map((p, i) => p.map((n, axis) => +(n - kept[i][axis]).toFixed(1)).join(' '));
+      d += `M${kept[0].join(' ')}l${steps.join(' ')}z`;
+    }
+  }
+  return d.replace(/ -/g, '-').replace(/\b0\./g, '.');
+}
+
 // Equirectangular, squeezed by cos(latitude) so mid-latitude routes don't
 // look stretched. The line is already unwrapped across the antimeridian.
 function routeSvg(r) {
@@ -254,16 +296,18 @@ function routeSvg(r) {
   const lats = r.line.map((c) => c[1]);
   let [minLon, maxLon, minLat, maxLat] = [Math.min(...lons), Math.max(...lons), Math.min(...lats), Math.max(...lats)];
   const pad = Math.max(3, (maxLon - minLon) * 0.06, (maxLat - minLat) * 0.06);
-  minLon -= pad;
-  maxLon += pad;
-  minLat = Math.max(-85, minLat - pad);
-  maxLat = Math.min(85, maxLat + pad);
+  const [w, h] = [640, 380];
   const k = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
-  const s = Math.min(640 / ((maxLon - minLon) * k), 360 / (maxLat - minLat));
-  const w = Math.round((maxLon - minLon) * k * s);
-  const h = Math.round((maxLat - minLat) * s);
-  const x = (lon) => ((lon - minLon) * k * s).toFixed(1);
-  const y = (lat) => ((maxLat - lat) * s).toFixed(1);
+  const s = Math.min(w / ((maxLon - minLon + 2 * pad) * k), h / (maxLat - minLat + 2 * pad));
+  // Grow the window around the route to fill the frame, staying clear of the poles.
+  const [halfLon, halfLat] = [w / (k * s) / 2, h / s / 2];
+  const midLon = (minLon + maxLon) / 2;
+  const midLat = Math.max(halfLat - 85, Math.min(85 - halfLat, (minLat + maxLat) / 2));
+  [minLon, maxLon, minLat, maxLat] = [midLon - halfLon, midLon + halfLon, midLat - halfLat, midLat + halfLat];
+  const px = (lon) => (lon - minLon) * k * s;
+  const py = (lat) => (maxLat - lat) * s;
+  const x = (lon) => px(lon).toFixed(1);
+  const y = (lat) => py(lat).toFixed(1);
 
   const step = maxLon - minLon > 120 ? 30 : maxLon - minLon > 40 ? 10 : 5;
   const grid = [];
@@ -276,20 +320,19 @@ function routeSvg(r) {
 
   const d = r.line.map(([lon, lat], i) => `${i ? 'L' : 'M'}${x(lon)} ${y(lat)}`).join('');
   const label = (lon, lat, text, cls) => {
-    const anchor = Number(x(lon)) > w / 2 ? 'end' : 'start';
+    const anchor = px(lon) > w / 2 ? 'end' : 'start';
     const dx = anchor === 'end' ? -8 : 8;
     return (
       `<circle class="${cls}" cx="${x(lon)}" cy="${y(lat)}" r="${cls === 'port' ? 5 : 3}"/>` +
-      `<text class="${cls}" x="${(Number(x(lon)) + dx).toFixed(1)}" y="${y(lat)}" dy="4" text-anchor="${anchor}">${esc(text)}</text>`
+      `<text class="${cls}" x="${(px(lon) + dx).toFixed(1)}" y="${y(lat)}" dy="4" text-anchor="${anchor}">${esc(text)}</text>`
     );
   };
 
   const [first, last] = [r.line[0], r.line[r.line.length - 1]];
   // A passage right next to a port would print its label over the port's.
   const clear = (lon, lat) =>
-    [first, last].every((c) => Math.hypot(x(lon) - x(c[0]), y(lat) - y(c[1])) > 24);
+    [first, last].every((c) => Math.hypot(px(lon) - px(c[0]), py(lat) - py(c[1])) > 24);
 
-  const midLon = (Math.min(...lons) + Math.max(...lons)) / 2;
   const marks = r.passages
     .filter((p) => p !== 'babalmandab' && PASSAGE_BBOXES[p])
     .map((p) => {
@@ -304,6 +347,7 @@ function routeSvg(r) {
 
   return (
     `<svg class="route-map" viewBox="0 0 ${w} ${h}" role="img" aria-label="Map of the sea route from ${esc(r.from.name)} to ${esc(r.to.name)}">` +
+    `<path class="land" d="${landPath(px, py, w, h)}"/>` +
     `<path class="grid" d="${grid.join('')}"/>` +
     `<path class="route" d="${d}"/>` +
     marks.join('') +

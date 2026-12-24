@@ -113,14 +113,17 @@ pre {
 
 figure {
   margin: 24px 0;
-  padding: 12px;
+  overflow: hidden;
 }
 
 .route-map {
   display: block;
   width: 100%;
   height: auto;
-  overflow: visible;
+}
+.route-map .land {
+  fill: #3b4145;
+  fill-rule: evenodd;
 }
 .route-map .grid {
   fill: none;
